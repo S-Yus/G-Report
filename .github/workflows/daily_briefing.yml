@@ -1,11 +1,17 @@
-name: Daily Morning Briefing
+name: Daily Briefing
 
 on:
   schedule:
-    # UTC 21:50 = JST 06:50（GitHub の cron は常に UTC 指定）
-    - cron: "50 21 * * *"
+    # GitHub の cron は常に UTC 指定
+    - cron: "50 21 * * *"   # 朝刊: JST 06:50
+    - cron: "30 9 * * *"    # 夕刊: JST 18:30
   workflow_dispatch:
     inputs:
+      edition:
+        description: "朝刊 / 夕刊"
+        type: choice
+        options: [morning, evening]
+        default: morning
       dry_run:
         description: "送信せず HTML を Artifact として保存する"
         type: boolean
@@ -14,17 +20,18 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: daily-briefing
-  cancel-in-progress: false
-
 jobs:
   briefing:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    concurrency:
+      group: briefing-${{ github.event.schedule || inputs.edition }}
+      cancel-in-progress: false
     env:
       TZ: Asia/Tokyo
       PYTHONUNBUFFERED: "1"
+      # cron で起動した場合はスケジュールから版を決定、手動実行は入力値を使う
+      EDITION: ${{ github.event_name == 'schedule' && (github.event.schedule == '30 9 * * *' && 'evening' || 'morning') || inputs.edition }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,10 +55,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
+          echo "edition=${EDITION}"
           if [ "${{ inputs.dry_run }}" = "true" ]; then
-            python main.py --dry-run
+            python main.py --edition "${EDITION}" --dry-run
           else
-            python main.py
+            python main.py --edition "${EDITION}"
           fi
 
       # 予定などの個人情報を含むため、ドライラン時のみ保存（保持1日）

@@ -65,7 +65,8 @@ def _classify(ev: dict[str, Any], today: date) -> dict[str, Any] | None:
     return {**ev, "label": f"{s:%H:%M}〜", "sub": end_txt if e > s else "", "sort": (2, s)}
 
 
-def get_today_events(cfg: dict) -> dict[str, Any]:
+def get_events(cfg: dict, target: date | None = None) -> dict[str, Any]:
+    """target 日（JST 00:00〜24:00）に被る予定を返す。"""
     user = env("ICLOUD_USER")
     password = env("ICLOUD_APP_PASSWORD")
     if not user or not password:
@@ -73,7 +74,7 @@ def get_today_events(cfg: dict) -> dict[str, Any]:
 
     import caldav  # 遅延 import（未インストールでも他モジュールに影響させない）
 
-    today = today_jst()
+    today = target or today_jst()
     start, end = day_bounds(today)
     exclude = set(cfg.get("exclude_calendars", []))
 

@@ -1,3 +1,6 @@
+{% set ed = edition %}
+{% set accent = '#b3261e' if ed.key == 'morning' else '#1f3a6e' %}
+{% set accent_dark = '#ff8a80' if ed.key == 'morning' else '#9db4e8' %}
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -6,251 +9,250 @@
 <meta name="color-scheme" content="light dark">
 <meta name="supported-color-schemes" content="light dark">
 <meta name="format-detection" content="telephone=no,date=no,address=no,email=no">
-<title>朝刊ブリーフィング {{ date_text }}</title>
+<title>{{ ed.name }} {{ date_text }}</title>
 <style>
-  /* ---------- Light (default) ---------- */
-  body { margin:0; padding:0; background:#f2f2f7; color:#1c1c1e;
+  body { margin:0; padding:0; background:#ffffff; color:#1a1a1a;
          font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
          -webkit-text-size-adjust:100%; }
-  .wrap { max-width:600px; margin:0 auto; padding:12px 12px 32px; }
-  .hero { background:linear-gradient(135deg,#ff9f0a 0%,#ff6b3d 100%); border-radius:20px; padding:20px; color:#fff; }
-  .hero .greet { font-size:13px; opacity:.9; margin:0 0 2px; letter-spacing:.04em; }
-  .hero .date { font-size:24px; font-weight:800; margin:0 0 14px; letter-spacing:.01em; }
-  .chip { display:inline-block; background:rgba(255,255,255,.22); border-radius:999px; padding:6px 12px;
-          font-size:13px; font-weight:600; margin:0 6px 6px 0; }
-  .card { background:#ffffff; border-radius:18px; padding:16px; margin-top:12px; }
-  .card h2 { font-size:12px; font-weight:700; color:#8e8e93; letter-spacing:.08em; margin:0 0 10px; text-transform:uppercase; }
-  .muted { color:#8e8e93; }
-  .small { font-size:12px; }
-  .err { color:#8e8e93; font-size:13px; background:#f2f2f7; border-radius:10px; padding:10px 12px; }
-  .err b { color:#ff453a; }
-  .sep { border-top:1px solid #e5e5ea; }
-  a { color:#007aff; text-decoration:none; }
+  .wrap { max-width:560px; margin:0 auto; padding:32px 20px 40px; }
+  table { border-collapse:collapse; }
+  a { color:inherit; text-decoration:none; }
+
+  /* masthead */
+  .kicker { font-size:12px; font-weight:700; letter-spacing:.18em; color:{{ accent }}; margin:0; }
+  .date { font-size:28px; font-weight:700; letter-spacing:-.01em; margin:6px 0 2px; line-height:1.2; }
+  .meta { font-size:12px; color:#8a8a8a; margin:0; letter-spacing:.02em; }
+  .rule-strong { border:0; border-top:2px solid #1a1a1a; margin:20px 0 0; }
+
+  /* summary */
+  .summary { padding:14px 0; border-bottom:1px solid #e8e8e8; font-size:14px; line-height:1.6; }
+  .summary b { font-weight:700; }
+  .summary .dot { color:#c8c8c8; padding:0 8px; }
+
+  /* section */
+  .sec { padding:22px 0 6px; border-bottom:1px solid #e8e8e8; }
+  .sec:last-of-type { border-bottom:0; }
+  .h { font-size:11px; font-weight:700; letter-spacing:.14em; color:#8a8a8a; margin:0 0 12px; }
+  .h span { color:#b5b5b5; font-weight:500; letter-spacing:.04em; }
+  .row td { padding:0 0 14px; vertical-align:top; font-size:15px; line-height:1.5; }
+  .muted { color:#8a8a8a; }
+  .sub { font-size:12px; color:#8a8a8a; line-height:1.5; }
+  .num { font-variant-numeric:tabular-nums; }
+  .empty { font-size:14px; color:#8a8a8a; margin:0 0 16px; }
+  .err { font-size:13px; color:#8a8a8a; margin:0 0 16px; }
 
   /* weather */
-  .wx td { vertical-align:top; }
-  .wx-box { background:#f2f2f7; border-radius:14px; padding:12px; }
-  .wx-name { font-size:12px; font-weight:700; color:#636366; }
-  .wx-icon { font-size:30px; line-height:1.2; }
-  .wx-label { font-size:14px; font-weight:600; }
-  .t-max { font-size:22px; font-weight:800; color:#ff3b30; }
-  .t-min { font-size:16px; font-weight:700; color:#007aff; }
-  .pop { font-size:13px; font-weight:600; color:#0a84ff; }
+  .wx-name { font-size:12px; color:#8a8a8a; }
+  .wx-cond { font-size:16px; font-weight:600; }
+  .wx-temp { font-size:16px; font-weight:600; text-align:right; white-space:nowrap; }
+  .wx-temp .lo { color:#8a8a8a; font-weight:400; }
 
-  /* list rows */
-  .row td { padding:9px 0; vertical-align:top; font-size:15px; line-height:1.45; }
-  .time { width:76px; font-size:13px !important; font-weight:700; color:#ff9f0a; white-space:nowrap; }
-  .loc { font-size:12px; color:#8e8e93; }
+  /* time / tags */
+  .time { width:64px; font-size:13px !important; color:#8a8a8a; white-space:nowrap; }
+  .tag { font-size:12px; font-weight:700; white-space:nowrap; text-align:right; }
+  .t-danger { color:#c62828; }
+  .t-warn { color:#b26a00; }
+  .t-normal { color:#8a8a8a; font-weight:500; }
 
-  /* badges */
-  .badge { display:inline-block; font-size:11px; font-weight:800; border-radius:6px; padding:2px 7px; margin-right:6px; white-space:nowrap; }
-  .b-danger { background:#ff3b30; color:#fff; }
-  .b-warn { background:#ffcc00; color:#1c1c1e; }
-  .b-normal { background:#e5e5ea; color:#3a3a3c; }
-
-  /* stocks */
-  .st td { padding:8px 0; font-size:14px; }
-  .st .name { font-weight:600; }
-  .st .price { text-align:right; font-variant-numeric:tabular-nums; font-weight:700; }
-  .st .chg { text-align:right; width:92px; }
-  .pill { display:inline-block; min-width:72px; text-align:center; border-radius:8px; padding:3px 6px; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
-  .up-red, .down-red { background:#ffe5e3; color:#d70015; }
-  .up-green, .down-green { background:#ddf6e4; color:#1a7f37; }
-  .flat { background:#e5e5ea; color:#3a3a3c; }
+  /* market */
+  .mk td { padding:0 0 12px; font-size:15px; vertical-align:top; }
+  .mk .price { text-align:right; font-weight:600; white-space:nowrap; }
+  .mk .chg { text-align:right; width:78px; font-size:14px; font-weight:600; white-space:nowrap; }
+  .up-red, .down-red { color:#c62828; }
+  .up-green, .down-green { color:#2e7d32; }
+  .flat { color:#8a8a8a; }
 
   /* news */
-  .news li { margin:0 0 10px; font-size:15px; line-height:1.45; }
-  .news ol { padding-left:20px; margin:0; }
-  .news a { color:#1c1c1e; font-weight:600; }
-  .news .src { font-size:11px; color:#8e8e93; }
-  .subhead { font-size:13px; font-weight:800; margin:4px 0 8px; }
+  .cat { font-size:13px; font-weight:700; margin:0 0 10px; }
+  .news td { padding:0 0 12px; vertical-align:top; font-size:15px; line-height:1.55; }
+  .news .n { width:22px; font-size:13px; color:#b5b5b5; font-variant-numeric:tabular-nums; padding-top:1px; }
 
   /* trivia */
-  .trivia { background:linear-gradient(135deg,#5e5ce6 0%,#bf5af2 100%); color:#fff; }
-  .trivia h2 { color:rgba(255,255,255,.8); }
-  .trivia .tt { font-size:17px; font-weight:800; margin:0 0 6px; }
-  .trivia .tb { font-size:15px; line-height:1.7; margin:0; }
-  .trivia .src { font-size:11px; opacity:.75; margin-top:8px; }
+  .note { border-left:2px solid {{ accent }}; padding:2px 0 2px 14px; margin:0 0 18px; }
+  .note .t { font-size:15px; font-weight:700; margin:0 0 6px; }
+  .note .b { font-size:15px; line-height:1.75; margin:0; }
 
-  .footer { text-align:center; font-size:11px; color:#8e8e93; margin-top:18px; line-height:1.6; }
+  .footer { font-size:11px; color:#a0a0a0; text-align:center; margin-top:28px; line-height:1.7; letter-spacing:.02em; }
 
-  /* ---------- Dark ---------- */
   @media (prefers-color-scheme: dark) {
-    body { background:#000 !important; color:#f2f2f7 !important; }
-    .card { background:#1c1c1e !important; }
-    .wx-box, .err { background:#2c2c2e !important; }
-    .wx-name { color:#aeaeb2 !important; }
-    .sep { border-color:#38383a !important; }
-    .news a { color:#f2f2f7 !important; }
-    .b-normal, .flat { background:#3a3a3c !important; color:#e5e5ea !important; }
-    .up-red, .down-red { background:#3b1715 !important; color:#ff6961 !important; }
-    .up-green, .down-green { background:#11301b !important; color:#4cd964 !important; }
-    .t-min, .pop { color:#64d2ff !important; }
-    .trivia { background:linear-gradient(135deg,#3634a3 0%,#7d2fa6 100%) !important; }
-  }
-  @media (max-width:420px) {
-    .hero .date { font-size:21px; }
-    .wx-stack { display:block !important; width:100% !important; padding:0 0 8px 0 !important; }
+    body { background:#121212 !important; color:#ececec !important; }
+    .kicker { color:{{ accent_dark }} !important; }
+    .rule-strong { border-top-color:#ececec !important; }
+    .summary, .sec { border-color:#2a2a2a !important; }
+    .note { border-left-color:{{ accent_dark }} !important; }
+    .up-red, .down-red, .t-danger { color:#ff7b72 !important; }
+    .up-green, .down-green { color:#7ee2a8 !important; }
+    .t-warn { color:#f2c14e !important; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  {# ================= ① 日付 & 一言アドバイス ================= #}
+  {# ---------------- masthead ---------------- #}
+  <p class="kicker">{{ ed.name }}　{{ ed.name_en|upper }}</p>
+  <p class="date">{{ date_text }}</p>
+  <p class="meta">{{ year }} · {{ generated_at }} 発行</p>
+  <hr class="rule-strong">
+
+  {# ---------------- summary ---------------- #}
   {% set w = r.weather %}
-  <div class="hero">
-    <p class="greet">GOOD MORNING ☀️ 朝刊ブリーフィング</p>
-    <p class="date">{{ date_text }}</p>
+  <div class="summary">
     {% if w.ok %}
-      <span class="chip">{{ w.data.umbrella.icon }} {{ w.data.umbrella.text }}</span>
-      <span class="chip">🌡️ {{ w.data.temp_advice }}</span>
+      {% if ed.key == 'evening' %}明日は{% endif %}<b>{{ w.data.umbrella.text }}</b><span class="dot">|</span>{{ w.data.temp_advice }}
     {% else %}
-      <span class="chip">⚠️ 天気データ取得失敗</span>
+      <span class="muted">天気データを取得できませんでした</span>
     {% endif %}
   </div>
 
-  {# ================= ② 天気 ================= #}
-  <div class="card">
-    <h2>🌤 天気{% if w.ok and w.data.merged %}（自宅・キャンパス共通）{% endif %}</h2>
+  {# ---------------- weather ---------------- #}
+  <div class="sec">
+    <p class="h">{{ ed.weather_title }} <span>{{ target_text }}</span></p>
     {% if w.ok %}
-      <table class="wx" width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
+      <table width="100%" role="presentation">
       {% for loc in w.data.locations %}
-        <td class="wx-stack" width="{{ (100 / w.data.locations|length)|int }}%" style="padding:{{ '0 4px 0 0' if loop.first and not loop.last else ('0 0 0 4px' if loop.last and not loop.first else '0') }};">
-          <div class="wx-box">
-            <div class="wx-name">📍 {{ loc.name }}{% if loc.area %} <span class="muted small">{{ loc.area }}</span>{% endif %}</div>
+        <tr class="row">
+          <td>
+            <div class="wx-name">{{ loc.name }}</div>
             {% if loc.ok %}
-              <table width="100%" cellpadding="0" cellspacing="0" role="presentation"><tr>
-                <td width="46" class="wx-icon">{{ loc.icon }}</td>
-                <td>
-                  <div class="wx-label">{{ loc.label }}</div>
-                  <div><span class="t-max">{{ '%.0f'|format(loc.t_max) }}°</span> <span class="muted">/</span> <span class="t-min">{{ '%.0f'|format(loc.t_min) }}°</span></div>
-                  <div class="pop">☂︎ 降水確率 {{ loc['pop'] }}%</div>
-                </td>
-              </tr></table>
+              <div class="wx-cond">{{ loc.icon }}&nbsp; {{ loc.label }}</div>
             {% else %}
-              <div class="err" style="margin-top:6px;"><b>取得失敗</b></div>
+              <div class="err" style="margin:0;">取得失敗</div>
             {% endif %}
-          </div>
-        </td>
+          </td>
+          {% if loc.ok %}
+          <td class="wx-temp num">
+            <div class="wx-name">降水 {{ loc['pop'] }}%</div>
+            {{ '%.0f'|format(loc.t_max) }}° <span class="lo">/ {{ '%.0f'|format(loc.t_min) }}°</span>
+          </td>
+          {% else %}<td></td>{% endif %}
+        </tr>
       {% endfor %}
-      </tr></table>
+      </table>
     {% else %}
-      <div class="err"><b>取得失敗</b> {{ w.error }}</div>
+      <p class="err">取得失敗</p>
     {% endif %}
   </div>
 
-  {# ================= ③ カレンダー ================= #}
+  {# ---------------- calendar ---------------- #}
   {% set c = r.calendar %}
-  <div class="card">
-    <h2>📅 今日の予定</h2>
+  <div class="sec">
+    <p class="h">{{ ed.calendar_title }} <span>{{ target_text }}</span></p>
     {% if c.ok %}
       {% if c.data["items"] %}
-        <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+        <table width="100%" role="presentation">
         {% for e in c.data["items"] %}
-          <tr class="row"><td class="time {{ 'sep' if not loop.first }}">{{ e.label }}</td>
-            <td class="{{ 'sep' if not loop.first }}">
-              <div style="font-weight:600;">{{ e.summary }}</div>
-              {% if e.sub or e.location %}<div class="loc">{% if e.sub %}{{ e.sub }}{% endif %}{% if e.sub and e.location %}　{% endif %}{% if e.location %}📍{{ e.location }}{% endif %}</div>{% endif %}
-            </td></tr>
+          <tr class="row">
+            <td class="time num">{{ e.label }}</td>
+            <td>
+              {{ e.summary }}
+              {% if e.sub or e.location %}<div class="sub">{{ e.sub }}{% if e.sub and e.location %}　{% endif %}{{ e.location }}</div>{% endif %}
+            </td>
+          </tr>
         {% endfor %}
         </table>
       {% else %}
-        <p class="muted" style="margin:0;font-size:15px;">🍃 本日の予定はありません</p>
+        <p class="empty">予定はありません</p>
       {% endif %}
-      {% if c.data.failed_calendars %}<p class="small muted" style="margin:8px 0 0;">⚠️ 一部カレンダー取得失敗: {{ c.data.failed_calendars|join(', ') }}</p>{% endif %}
+      {% if c.data.failed_calendars %}<p class="err">一部取得失敗: {{ c.data.failed_calendars|join('、') }}</p>{% endif %}
     {% elif c.skipped %}
-      <div class="err">🔧 {{ c.error }}</div>
+      <p class="err">{{ c.error }}</p>
     {% else %}
-      <div class="err"><b>取得失敗</b> カレンダーに接続できませんでした</div>
+      <p class="err">取得失敗</p>
     {% endif %}
   </div>
 
-  {# ================= ④ 課題 ================= #}
+  {# ---------------- tasks ---------------- #}
   {% set t = r.tasks %}
-  <div class="card">
-    <h2>📝 課題・締切</h2>
+  <div class="sec">
+    <p class="h">課題・締切</p>
     {% if t.ok %}
       {% if t.data["items"] %}
-        <table width="100%" cellpadding="0" cellspacing="0" role="presentation">
+        <table width="100%" role="presentation">
         {% for i in t.data["items"] %}
-          <tr class="row"><td class="{{ 'sep' if not loop.first }}">
-            <div><span class="badge b-{{ i.badge.level }}">{{ i.badge.text }}</span><span class="small muted">{{ i.due_text }}</span></div>
-            <div style="font-weight:600;margin-top:2px;">{% if i.url %}<a href="{{ i.url }}" style="color:inherit;">{{ i.title }}</a>{% else %}{{ i.title }}{% endif %}</div>
-            <div class="loc">{{ i.course }}{% if i.source %} · {{ i.source }}{% endif %}</div>
-          </td></tr>
+          <tr class="row">
+            <td>
+              {% if i.url %}<a href="{{ i.url }}">{{ i.title }}</a>{% else %}{{ i.title }}{% endif %}
+              <div class="sub">{{ i.course }}　{{ i.due_text }}</div>
+            </td>
+            <td class="tag t-{{ i.badge.level }}">{{ i.badge.text }}</td>
+          </tr>
         {% endfor %}
         </table>
       {% else %}
-        <p class="muted" style="margin:0;font-size:15px;">🎉 直近の締切はありません</p>
+        <p class="empty">直近の締切はありません</p>
       {% endif %}
-      {% if t.data.errors %}<p class="small muted" style="margin:8px 0 0;">⚠️ {{ t.data.errors|join(' / ') }}</p>{% endif %}
+      {% if t.data.errors %}<p class="err">{{ t.data.errors|join(' / ') }}</p>{% endif %}
     {% else %}
-      <div class="err"><b>取得失敗</b> {{ t.error }}</div>
+      <p class="err">取得失敗</p>
     {% endif %}
   </div>
 
-  {# ================= ⑥ マーケット ================= #}
+  {# ---------------- market ---------------- #}
   {% set s = r.stocks %}
-  <div class="card">
-    <h2>📈 マーケット</h2>
+  <div class="sec">
+    <p class="h">{{ ed.market_title }}</p>
     {% if s.ok %}
-      <table class="st" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+      <table class="mk" width="100%" role="presentation">
       {% for x in s.data.rows %}
         <tr>
-          <td class="name {{ 'sep' if not loop.first }}">{{ x.name }}<br><span class="small muted">{{ x.symbol }}{% if x.ok %} · {{ x.as_of }}{% endif %}</span></td>
+          <td>{{ x.name }}<div class="sub">{{ x.symbol }}{% if x.ok %} · {{ x.as_of }}{% endif %}</div></td>
           {% if x.ok %}
-            <td class="price {{ 'sep' if not loop.first }}">{{ x.price }}<br><span class="small muted">{{ x.change_abs }}</span></td>
-            <td class="chg {{ 'sep' if not loop.first }}"><span class="pill {{ x['class'] }}">{{ x.change }}</span></td>
+            <td class="price num">{{ x.price }}</td>
+            <td class="chg num {{ x['class'] }}">{{ x.change }}</td>
           {% else %}
-            <td class="price {{ 'sep' if not loop.first }}" colspan="2"><span class="small muted">取得失敗</span></td>
+            <td class="price muted" colspan="2" style="font-weight:400;font-size:13px;">取得失敗</td>
           {% endif %}
         </tr>
       {% endfor %}
       </table>
     {% else %}
-      <div class="err"><b>取得失敗</b> 株価データを取得できませんでした</div>
+      <p class="err">取得失敗</p>
     {% endif %}
   </div>
 
-  {# ================= ⑤ ニュース ================= #}
+  {# ---------------- news ---------------- #}
   {% set n = r.news %}
-  <div class="card news">
-    <h2>📰 ニュース</h2>
+  <div class="sec">
+    <p class="h">{{ ed.news_title }}</p>
     {% if n.ok %}
       {% for key, cat in n.data.items() %}
-        <div class="subhead" {% if not loop.first %}style="margin-top:14px;"{% endif %}>{{ '🗞' if key == 'general' else '💹' }} {{ cat.label }}</div>
+        <p class="cat" {% if not loop.first %}style="margin-top:6px;"{% endif %}>{{ cat.label }}</p>
         {% if cat["items"] %}
-          <ol>
+          <table class="news" width="100%" role="presentation">
           {% for i in cat["items"] %}
-            <li><a href="{{ i.link }}">{{ i.title }}</a> <span class="src">{{ i.source }}</span></li>
+            <tr><td class="n">{{ loop.index }}</td><td><a href="{{ i.link }}">{{ i.title }}</a> <span class="sub">{{ i.source }}</span></td></tr>
           {% endfor %}
-          </ol>
+          </table>
         {% else %}
-          <div class="err"><b>取得失敗</b></div>
+          <p class="err">取得失敗</p>
         {% endif %}
       {% endfor %}
     {% else %}
-      <div class="err"><b>取得失敗</b> ニュースを取得できませんでした</div>
+      <p class="err">取得失敗</p>
     {% endif %}
   </div>
 
-  {# ================= ⑦ 1分小ネタ ================= #}
+  {# ---------------- trivia（朝刊のみ） ---------------- #}
+  {% if r.trivia is defined %}
   {% set tv = r.trivia %}
-  <div class="card trivia">
-    <h2>🎤 朝礼の1分小ネタ</h2>
-    {% if tv.ok %}
-      <p class="tt">{{ tv.data.title }}</p>
-      <p class="tb">{{ tv.data.body }}</p>
-      <div class="src">via {{ tv.data.source }}</div>
-    {% else %}
-      <p class="tb">今日も一日、笑顔でいきましょう！</p>
-    {% endif %}
+  <div class="sec">
+    <p class="h">朝礼の1分小ネタ</p>
+    <div class="note">
+      {% if tv.ok %}
+        <p class="t">{{ tv.data.title }}</p>
+        <p class="b">{{ tv.data.body }}</p>
+      {% else %}
+        <p class="b">今日も一日、よろしくお願いします。</p>
+      {% endif %}
+    </div>
   </div>
+  {% endif %}
 
   <div class="footer">
-    {{ generated_at }} JST 生成 · GitHub Actions
-    {% if failures %}<br>⚠️ 取得失敗: {% for f in failures %}{{ f.name }}{{ '、' if not loop.last }}{% endfor %}{% endif %}
+    {{ ed.name }} · {{ generated_at }} JST
+    {% if r.trivia is defined and r.trivia.ok %} · 小ネタ {{ r.trivia.data.source }}{% endif %}
+    {% if failures %}<br>取得失敗: {% for f in failures %}{{ f.name }}{{ '、' if not loop.last }}{% endfor %}{% endif %}
   </div>
 </div>
 </body>

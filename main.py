@@ -1,9 +1,11 @@
-"""朝刊パーソナルブリーフィング — メインオーケストレーター。
+"""パーソナルブリーフィング（朝刊・夕刊）— メインオーケストレーター。
 
 各モジュールを独立して実行し、どれが失敗しても代替表示でメール送信まで完走します。
 
-    python main.py             # 取得 → HTML生成 → メール送信
-    python main.py --dry-run   # 送信せず out/briefing.html に保存
+    python main.py                         # 時刻から自動判定（12時前=朝刊 / 以降=夕刊）
+    python main.py --edition morning       # 朝刊: 今日の天気・予定・課題・市況・ニュース・小ネタ
+    python main.py --edition evening       # 夕刊: 明日の天気・予定・課題・本日の市況・ニュース
+    python main.py --edition evening --dry-run   # 送信せず out/ に保存
 """
 from __future__ import annotations
 
@@ -12,17 +14,41 @@ import logging
 import sys
 import time
 import traceback
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
 import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from modules.utils import ModuleSkipped, format_date_ja, log, now_jst
+from modules.utils import WEEKDAYS_JA, ModuleSkipped, log, now_jst
 
 ROOT = Path(__file__).resolve().parent
 OUT_DIR = ROOT / "out"
+
+EDITIONS: dict[str, dict[str, str]] = {
+    "morning": {
+        "key": "morning",
+        "name": "朝刊",
+        "name_en": "Morning Edition",
+        "day_word": "今日",
+        "weather_title": "今日の天気",
+        "calendar_title": "今日の予定",
+        "market_title": "マーケット",
+        "news_title": "ニュース",
+    },
+    "evening": {
+        "key": "evening",
+        "name": "夕刊",
+        "name_en": "Evening Edition",
+        "day_word": "明日",
+        "weather_title": "明日の天気",
+        "calendar_title": "明日の予定",
+        "market_title": "本日のマーケット",
+        "news_title": "今日のニュース",
+    },
+}
 
 
 @dataclass
@@ -33,15 +59,13 @@ class ModuleResult:
     error: str | None = None
     skipped: bool = False          # 設定不足などによる意図的スキップ
     elapsed: float = 0.0
-    meta: dict = field(default_factory=dict)
 
 
 def run_module(name: str, fn: Callable[..., Any], *args: Any) -> ModuleResult:
     """モジュールを例外隔離して実行する（ここが耐障害性の要）。"""
     t0 = time.perf_counter()
     try:
-        data = fn(*args)
-        res = ModuleResult(name, True, data)
+        res = ModuleResult(name, True, fn(*args))
     except ModuleSkipped as e:
         log.info("[%s] スキップ: %s", name, e)
         res = ModuleResult(name, False, error=str(e), skipped=True)
@@ -60,7 +84,11 @@ def load_config() -> dict:
         return yaml.safe_load(f)
 
 
-def collect(cfg: dict) -> dict[str, ModuleResult]:
+def short_date(d: date) -> str:
+    return f"{d.month}/{d.day}（{WEEKDAYS_JA[d.weekday()]}）"
+
+
+def collect(cfg: dict, edition: str) -> dict[str, ModuleResult]:
     # モジュールの import 自体の失敗（依存ライブラリ欠如など）も隔離する
     def lazy(module: str, func: str) -> Callable[..., Any]:
         def call(*args: Any) -> Any:
@@ -69,14 +97,17 @@ def collect(cfg: dict) -> dict[str, ModuleResult]:
         return call
 
     now = now_jst()
-    return {
-        "weather": run_module("天気", lazy("weather", "get_weather"), cfg["weather"]),
-        "calendar": run_module("カレンダー", lazy("calendar", "get_today_events"), cfg["calendar"]),
+    target = now.date() if edition == "morning" else now.date() + timedelta(days=1)
+    results = {
+        "weather": run_module("天気", lazy("weather", "get_weather"), cfg["weather"], target),
+        "calendar": run_module("カレンダー", lazy("calendar", "get_events"), cfg["calendar"], target),
         "tasks": run_module("課題", lazy("tasks", "get_tasks"), cfg["tasks"], now),
-        "news": run_module("ニュース", lazy("news", "get_news"), cfg["news"]),
         "stocks": run_module("株価", lazy("stocks", "get_stocks"), cfg["stocks"]),
-        "trivia": run_module("小ネタ", lazy("trivia", "get_trivia"), cfg["trivia"], now.date()),
+        "news": run_module("ニュース", lazy("news", "get_news"), cfg["news"]),
     }
+    if edition == "morning":
+        results["trivia"] = run_module("小ネタ", lazy("trivia", "get_trivia"), cfg["trivia"], now.date())
+    return results
 
 
 def render_html(context: dict) -> str:
@@ -92,28 +123,30 @@ def render_html(context: dict) -> str:
 def render_text(context: dict) -> str:
     """HTML非対応クライアント・プレビュー用のプレーンテキスト版。"""
     r: dict[str, ModuleResult] = context["r"]
-    lines = [f"■ {context['date_text']} の朝刊ブリーフィング", ""]
+    ed = context["edition"]
+    lines = [f"{ed['name']}　{context['date_text']}", ""]
 
     w = r["weather"]
+    lines.append(f"■ {ed['weather_title']}（{context['target_text']}）")
     if w.ok:
         u = w.data["umbrella"]
-        lines.append(f"{u['icon']} {u['text']} / {w.data['temp_advice']}")
+        lines.append(f"  {u['text']} / {w.data['temp_advice']}")
         for loc in w.data["locations"]:
             if loc["ok"]:
-                lines.append(f"  {loc['name']}: {loc['label']} {loc['t_max']:.0f}/{loc['t_min']:.0f}℃ 降水{loc['pop']}%")
+                lines.append(f"  {loc['name']}: {loc['label']} {loc['t_max']:.0f}°/{loc['t_min']:.0f}° 降水{loc['pop']}%")
             else:
                 lines.append(f"  {loc['name']}: 取得失敗")
     else:
-        lines.append("天気: 取得失敗")
+        lines.append("  取得失敗")
 
-    lines += ["", "【今日の予定】"]
+    lines += ["", f"■ {ed['calendar_title']}"]
     c = r["calendar"]
     if c.ok:
-        lines += [f"  {e['label']} {e['summary']}" for e in c.data["items"]] or ["  本日の予定はありません"]
+        lines += [f"  {e['label']} {e['summary']}" for e in c.data["items"]] or ["  予定はありません"]
     else:
         lines.append(f"  {c.error}" if c.skipped else "  取得失敗")
 
-    lines += ["", "【課題】"]
+    lines += ["", "■ 課題・締切"]
     t = r["tasks"]
     if t.ok:
         lines += [f"  [{i['badge']['text']}] {i['due_text']} {i['title']}" for i in t.data["items"]] or ["  直近の締切はありません"]
@@ -121,7 +154,7 @@ def render_text(context: dict) -> str:
         lines.append("  取得失敗")
 
     s = r["stocks"]
-    lines += ["", "【マーケット】"]
+    lines += ["", f"■ {ed['market_title']}"]
     if s.ok:
         lines += [f"  {x['name']}: {x['price']} ({x['change']})" if x["ok"] else f"  {x['name']}: 取得失敗" for x in s.data["rows"]]
     else:
@@ -130,12 +163,12 @@ def render_text(context: dict) -> str:
     n = r["news"]
     if n.ok:
         for cat in n.data.values():
-            lines += ["", f"【{cat['label']}】"]
+            lines += ["", f"■ {cat['label']}"]
             lines += [f"  ・{i['title']}\n    {i['link']}" for i in cat["items"]] or ["  取得失敗"]
 
-    tv = r["trivia"]
-    if tv.ok:
-        lines += ["", f"【1分小ネタ】{tv.data['title']}", f"  {tv.data['body']}"]
+    tv = r.get("trivia")
+    if tv and tv.ok:
+        lines += ["", f"■ 朝礼の1分小ネタ：{tv.data['title']}", f"  {tv.data['body']}"]
     return "\n".join(lines)
 
 
@@ -147,7 +180,8 @@ def fallback_html(text: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dry-run", action="store_true", help="送信せず out/briefing.html に保存")
+    parser.add_argument("--edition", choices=["auto", "morning", "evening"], default="auto")
+    parser.add_argument("--dry-run", action="store_true", help="送信せず out/ に保存")
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
@@ -163,16 +197,21 @@ def main() -> int:
 
     cfg = load_config()
     now = now_jst()
-    results = collect(cfg)
+    key = args.edition if args.edition != "auto" else ("morning" if now.hour < 12 else "evening")
+    edition = EDITIONS[key]
+    target = now.date() if key == "morning" else now.date() + timedelta(days=1)
+    log.info("%s を作成します（対象日 %s）", edition["name"], target)
 
+    results = collect(cfg, key)
     failures = [r for r in results.values() if not r.ok and not r.skipped]
     context = {
         "r": results,
-        "now": now,
-        "date_text": format_date_ja(now.date()),
+        "edition": edition,
+        "date_text": f"{now.month}月{now.day}日（{WEEKDAYS_JA[now.weekday()]}）",
+        "year": now.year,
+        "target_text": short_date(target),
         "generated_at": now.strftime("%H:%M"),
         "failures": failures,
-        "skipped": [r for r in results.values() if r.skipped],
     }
 
     text = render_text(context)
@@ -182,24 +221,24 @@ def main() -> int:
         log.error("テンプレート描画失敗。プレーン版で送信します\n%s", traceback.format_exc())
         html = fallback_html(text)
 
-    subject = f"{cfg['mail']['subject_prefix']} {now:%m/%d}（{format_date_ja(now.date())[-2]}）"
+    subject = f"{edition['name']}｜{short_date(now.date())}"
     if results["weather"].ok:
-        u = results["weather"].data["umbrella"]
-        subject += f" {u['icon']}{u['text']}"
+        prefix = "" if key == "morning" else "明日 "
+        subject += f"　{prefix}{results['weather'].data['umbrella']['text']}"
     if failures:
-        subject += f" ⚠️{len(failures)}件取得失敗"
+        subject += f"（{len(failures)}件取得失敗）"
 
     OUT_DIR.mkdir(exist_ok=True)
-    (OUT_DIR / "briefing.html").write_text(html, encoding="utf-8")
-    (OUT_DIR / "briefing.txt").write_text(text, encoding="utf-8")
+    (OUT_DIR / f"{key}.html").write_text(html, encoding="utf-8")
+    (OUT_DIR / f"{key}.txt").write_text(text, encoding="utf-8")
 
     if args.dry_run:
-        log.info("ドライラン: %s を出力しました（件名: %s）", OUT_DIR / "briefing.html", subject)
+        log.info("ドライラン: %s を出力しました（件名: %s）", OUT_DIR / f"{key}.html", subject)
         return 0
 
     from modules.mailer import send_mail
     try:
-        send_mail(subject, html, text, sender_name=cfg["mail"].get("sender_name", "Morning Briefing"))
+        send_mail(subject, html, text, sender_name=cfg["mail"].get("sender_name", "Daily Briefing"))
     except Exception as e:
         log.error("メール送信に失敗しました: %s", e)
         return 1  # 送信失敗だけは Actions を赤くして気付けるようにする

@@ -109,5 +109,4 @@ trivia:
 
 # ---------------- メール ----------------
 mail:
-  subject_prefix: "☀️ 朝刊ブリーフィング"
-  sender_name: Morning Briefing
+  sender_name: Daily Briefing

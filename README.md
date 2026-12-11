@@ -1,7 +1,12 @@
-# ☀️ 朝刊パーソナルブリーフィング
+# 朝刊・夕刊パーソナルブリーフィング
 
-毎朝 **JST 06:50** に GitHub Actions が起動し、天気・予定・課題・ニュース・株価・朝礼ネタを
-1通の HTML メールにまとめて Gmail で届けます。どのモジュールが失敗しても「取得失敗」表示で**必ず送信まで完走**します。
+GitHub Actions が 1 日 2 回起動し、Gmail で自分宛てにブリーフィングを届けます。
+どのモジュールが失敗しても「取得失敗」表示で**必ず送信まで完走**します。
+
+| 版 | 配信時刻 (JST) | 内容 |
+|---|---|---|
+| 朝刊 | 06:50 | 今日の天気（傘・前日比）、今日の予定、課題、マーケット、ニュース、朝礼の1分小ネタ |
+| 夕刊 | 18:30 | 明日の天気（傘・今日比）、明日の予定、課題、本日のマーケット、今日のニュース |
 
 ## ディレクトリ構成
 
@@ -24,7 +29,7 @@ g-report/
 ├── templates/
 │   └── briefing.html.j2          # ダーク/ライト対応カード型 HTML メール
 └── .github/workflows/
-    └── daily_briefing.yml        # cron 21:50 UTC + 手動実行
+    └── daily_briefing.yml        # 朝刊 21:50 UTC / 夕刊 09:30 UTC + 手動実行
 ```
 
 ## 耐障害性の仕組み
@@ -71,6 +76,7 @@ git remote add origin git@github.com:<you>/g-report.git && git push -u origin ma
 ### 3. 動作確認
 
 `Actions → Daily Morning Briefing → Run workflow`
+- `edition` で朝刊（morning）/ 夕刊（evening）を選択
 - `dry_run` にチェック → 送信せず HTML を Artifact（`briefing-preview`）として保存
 - チェックなし → 実際にメール送信
 
@@ -80,8 +86,9 @@ git remote add origin git@github.com:<you>/g-report.git && git push -u origin ma
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # 値を記入
-python main.py --dry-run   # out/briefing.html をブラウザで開く
-python main.py             # 実際に送信
+python main.py --edition morning --dry-run   # out/morning.html をブラウザで開く
+python main.py --edition evening --dry-run   # out/evening.html
+python main.py                               # 時刻で自動判定（12時前=朝刊）して送信
 ```
 
 ## カスタマイズ（すべて `config.yaml`）
@@ -129,6 +136,7 @@ NHK と Google ニュース（日経・ロイター等の記事も含まれま�
 - ※ 指定の `gemini-1.5-flash` は Google 側で提供終了済みのため、既定値は `gemini-flash-latest`（常に最新 Flash を指すエイリアス）にしています。指定モデルが 404 になった場合は、利用可能な最新の `gemini-X.Y-flash` に自動で切り替わります。
 
 ## 注意事項
-- GitHub の cron は混雑時に **数分〜30 分程度遅延**することがあります。06:50 ちょうどに必要なら cron を `35 21 * * *` などに早めてください。
+- GitHub の cron は混雑時に **数分〜30 分程度遅延**することがあります。時刻ちょうどに必要なら cron を 15 分ほど早めてください。
+- 配信時刻の変更は `.github/workflows/daily_briefing.yml` の cron（UTC）を編集します。夕刊の時刻を変える場合は、同ファイル内の `EDITION` 判定式にある `'30 9 * * *'` も同じ値に揃えてください。
 - Public リポジトリは 60 日間コミットがないと scheduled workflow が自動停止されます（Actions 画面から再有効化可）。
 - yfinance は Yahoo 側の制限で一時的に取得できない日があります（その銘柄のみ「取得失敗」表示）。

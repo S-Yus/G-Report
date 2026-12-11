@@ -55,7 +55,7 @@ def get_stocks(cfg: dict) -> dict[str, Any]:
                 "symbol": symbol,
                 "name": name,
                 "price": f"{unit}{price}" if unit == "$" else f"{price}{unit}",
-                "change": f"{arrow} {pct:+.2f}%",
+                "change": f"{pct:+.2f}%",
                 "change_abs": f"{diff:+,.{decimals}f}",
                 "class": cls,
                 "as_of": q["as_of"],
