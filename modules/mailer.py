@@ -35,14 +35,24 @@ def send_mail(subject: str, html: str, text: str, sender_name: str = "Morning Br
 
     context = ssl.create_default_context()
     last_err: Exception | None = None
+    if len(password) != 16:
+        log.warning("GMAIL_APP_PASSWORD が %d 文字です（アプリパスワードは空白を除いて16文字）", len(password))
+
     for attempt in range(1, retries + 1):
         try:
             with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, context=context, timeout=30) as smtp:
-                smtp.login(user, password)
+                try:
+                    smtp.login(user, password)
+                except (smtplib.SMTPAuthenticationError, smtplib.SMTPServerDisconnected) as e:
+                    # Gmail は認証失敗時に 535 を返さず接続を切ることがあるため両方を認証失敗とみなす
+                    raise RuntimeError(
+                        f"Gmail ログイン失敗（{type(e).__name__}）: GMAIL_USER と、その同じアカウントで発行した"
+                        "アプリパスワード（16文字）が GMAIL_APP_PASSWORD に設定されているか確認してください"
+                    ) from e
                 smtp.sendmail(user, recipients, msg.as_string())
             log.info("メール送信成功 → %d 件", len(recipients))
             return
-        except smtplib.SMTPAuthenticationError:
+        except RuntimeError:
             raise  # 認証エラーはリトライしても無駄
         except Exception as e:
             last_err = e

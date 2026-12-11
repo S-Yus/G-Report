@@ -105,7 +105,7 @@ trivia:
   # 優先順: gemini → openai → wikipedia → static
   gemini_model: gemini-flash-latest   # 404 の場合は最新の gemini-X.Y-flash を自動選択
   openai_model: gpt-4o-mini
-  timeout: 30
+  timeout: 90               # 推論型モデルは応答に時間がかかるため長め
 
 # ---------------- メール ----------------
 mail:
