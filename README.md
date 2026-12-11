@@ -5,8 +5,8 @@ GitHub Actions が 1 日 2 回起動し、Gmail で自分宛てにブリーフ�
 
 | 版 | 配信時刻 (JST) | 内容 |
 |---|---|---|
-| 朝刊 | 06:50 | 今日の天気（傘・前日比）、今日の予定、課題、マーケット、ニュース、朝礼の1分小ネタ |
-| 夕刊 | 18:30 | 明日の天気（傘・今日比）、明日の予定、課題、本日のマーケット、今日のニュース |
+| 朝刊 | 06:50 | 今日の天気（1時間ごと・傘・前日比）、今日の予定、課題、マーケット、ニュース、朝礼の1分小ネタ |
+| 夕刊 | 18:30 | 明日の天気（1時間ごと・傘・今日比）、明日の予定、課題、本日のマーケット、今日のニュース |
 
 ## ディレクトリ構成
 
@@ -63,6 +63,8 @@ git remote add origin git@github.com:<you>/g-report.git && git push -u origin ma
 | `MAIL_TO` | 任意 | 宛先。未設定なら `GMAIL_USER` 宛て。カンマ区切りで複数可。`you@gmail.com` |
 | `ICLOUD_USER` | 任意 | Apple ID のメールアドレス |
 | `ICLOUD_APP_PASSWORD` | 任意 | Apple の App 用パスワード |
+| `SCOMBZ_USER` | 任意 | ScombZ の学籍番号（課題の自動取得） |
+| `SCOMBZ_PASSWORD` | 任意 | ScombZ のパスワード |
 | `GEMINI_API_KEY` | 任意 | Google AI Studio の API キー（小ネタ生成） |
 | `OPENAI_API_KEY` | 任意 | Gemini 未設定/失敗時の代替 |
 
@@ -126,10 +128,13 @@ stocks:
 NHK と Google ニュース（日経・ロイター等の記事も含まれます）を採用しています。
 
 ### 課題
-- `data/tasks.json` を GitHub 上で編集すれば翌朝反映（締切切れは自動で非表示）。
-- 24 時間以内／本日締切 → 赤バッジ、明日締切 → 黄バッジ。
-- `config.yaml` の `tasks.providers` に `sample` を入れるとデモデータを表示。
-- ScombZ / Teams 連携は `modules/tasks.py` の `ScombZTaskProvider` / `MicrosoftGraphTaskProvider` に実装方針を記載済み。`TaskProvider` を継承して `fetch()` を書き、`providers` に追加するだけで組み込めます。
+- **ScombZ から自動取得**します（`modules/scombz.py`）。公式アプリ ScombApp と同じ Mobile API でログインし、「課題・テスト一覧」ページを読み取ります。読み取りのみで、提出などの操作は一切行いません。
+  - Secrets に `SCOMBZ_USER`（学籍番号）と `SCOMBZ_PASSWORD` を登録すると有効になります。
+  - パスワード・トークン・セッションはログやメールに出力しません。
+  - ScombZ の画面構成が変わると取得できなくなることがあります（その場合はメールに「取得失敗」と表示）。
+- ScombZ 以外の課題は `data/tasks.json` に手で追加できます（締切切れは自動で非表示）。
+- 24 時間以内／本日締切は赤、明日締切は黄色で表示します。
+- Teams（Microsoft Graph）は `MicrosoftGraphTaskProvider` にスタブがあります。大学テナントの管理者同意が必要なため未実装です。
 
 ### 小ネタ（LLM）
 - モデルは `config.yaml` の `trivia.gemini_model`（環境変数 `GEMINI_MODEL` で上書き可）。

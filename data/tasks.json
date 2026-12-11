@@ -1,30 +1,4 @@
 {
-  "_comment": "due は JST の ISO 8601 形式（例: 2026-12-11T23:59）。締切が過ぎた課題は自動で非表示になります。",
-  "tasks": [
-    {
-      "title": "第10回 演習レポート提出",
-      "course": "アルゴリズムとデータ構造",
-      "due": "2026-12-11T23:59",
-      "source": "ScombZ",
-      "url": "https://scombz.shibaura-it.ac.jp/"
-    },
-    {
-      "title": "小テスト（確率分布）",
-      "course": "確率統計",
-      "due": "2026-12-12T17:00",
-      "source": "ScombZ"
-    },
-    {
-      "title": "中間発表スライド提出",
-      "course": "プロジェクト演習",
-      "due": "2026-12-15T09:00",
-      "source": "Teams"
-    },
-    {
-      "title": "期末レポート",
-      "course": "情報倫理",
-      "due": "2026-12-22T23:59",
-      "source": "ScombZ"
-    }
-  ]
+  "_comment": "ScombZ 以外の課題を手動で追加する場合に使います。due は JST の ISO 8601 形式。締切切れは自動で非表示。例: {\"title\": \"レポート\", \"course\": \"授業名\", \"due\": \"2026-12-20T23:59\", \"source\": \"Teams\"}",
+  "tasks": []
 }

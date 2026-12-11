@@ -22,6 +22,10 @@ weather:
   merge_rules:
     max_temp_diff: 1.0      # 最高気温差 (℃) 以内
     pop_diff: 10            # 降水確率差 (%) 以内
+  # 1時間ごとの予報を表示する時間帯（対象日の start 時〜end 時）
+  hourly:
+    start: 6
+    end: 23
   # 傘判定のしきい値（2地点のうち高い方の降水確率で判定）
   umbrella:
     foldable_from: 30       # これ以上 → 折りたたみ推奨
@@ -40,10 +44,11 @@ tasks:
   # 有効にするプロバイダ（上から順に取得して統合）
   #   json   : data/tasks.json を読む（GitHub上で手動編集可能）
   #   sample : 実行日に対する相対日時のデモデータ
-  #   scombz : ScombZ スクレイピング（未実装スタブ）
+  #   scombz : ScombZ の課題・テスト・アンケート一覧を自動取得
   #   msgraph: Microsoft Graph / Teams 課題（未実装スタブ）
   providers:
-    - json
+    - scombz              # ScombZ 自動取得（Secrets: SCOMBZ_USER / SCOMBZ_PASSWORD）
+    - json                # 手動で追加したい課題（data/tasks.json）
   json_path: data/tasks.json
   horizon_days: 14          # 何日先の締切まで表示するか
   max_items: 8

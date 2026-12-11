@@ -6,3 +6,4 @@ icalendar>=5.0
 Jinja2>=3.1
 PyYAML>=6.0
 python-dotenv>=1.0
+beautifulsoup4>=4.12

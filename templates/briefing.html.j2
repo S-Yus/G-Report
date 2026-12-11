@@ -47,6 +47,14 @@
   .wx-temp { font-size:16px; font-weight:600; text-align:right; white-space:nowrap; }
   .wx-temp .lo { color:#8a8a8a; font-weight:400; }
 
+  /* hourly */
+  .hr td { text-align:center; padding:8px 0 10px; border-top:1px solid #f0f0f0; vertical-align:top; }
+  .hr-h { font-size:11px; color:#8a8a8a; }
+  .hr-i { font-size:18px; line-height:1.5; }
+  .hr-t { font-size:14px; font-weight:600; }
+  .hr-p { font-size:11px; color:#b5b5b5; }
+  .hr .wet .hr-p { color:#1e6fd9; font-weight:600; }
+
   /* time / tags */
   .time { width:64px; font-size:13px !important; color:#8a8a8a; white-space:nowrap; }
   .tag { font-size:12px; font-weight:700; white-space:nowrap; text-align:right; }
@@ -79,6 +87,8 @@
     .kicker { color:{{ accent_dark }} !important; }
     .rule-strong { border-top-color:#ececec !important; }
     .summary, .sec { border-color:#2a2a2a !important; }
+    .hr td { border-top-color:#222 !important; }
+    .hr .wet .hr-p { color:#7cb4ff !important; }
     .note { border-left-color:{{ accent_dark }} !important; }
     .up-red, .down-red, .t-danger { color:#ff7b72 !important; }
     .up-green, .down-green { color:#7ee2a8 !important; }
@@ -127,6 +137,25 @@
           </td>
           {% else %}<td></td>{% endif %}
         </tr>
+        {% if loc.ok and loc.hourly %}
+        <tr><td colspan="2" style="padding:0 0 18px;">
+          <table class="hr" width="100%" role="presentation">
+          {% for chunk in loc.hourly|batch(6) %}
+            <tr>
+            {% for h in chunk %}
+              <td width="16.66%" class="{{ 'wet' if h['pop'] >= 30 }}">
+                <div class="hr-h">{{ h.hour }}時</div>
+                <div class="hr-i" title="{{ h.label }}">{{ h.icon }}</div>
+                <div class="hr-t num">{{ h.temp }}°</div>
+                <div class="hr-p num">{{ h['pop'] }}%</div>
+              </td>
+            {% endfor %}
+            {% for _ in range(6 - chunk|length) %}<td></td>{% endfor %}
+            </tr>
+          {% endfor %}
+          </table>
+        </td></tr>
+        {% endif %}
       {% endfor %}
       </table>
     {% else %}

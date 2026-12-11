@@ -85,21 +85,37 @@ class SampleTaskProvider(TaskProvider):
 
 
 class ScombZTaskProvider(TaskProvider):
-    """ScombZ（芝浦工業大学 LMS）用スタブ。
+    """ScombZ の「課題・テスト一覧」（/lms/task）を自動取得。
 
-    実装方針の例:
-      1. Playwright でログイン（SSO + MFA のため、初回にブラウザでログインした
-         storage_state.json を Secret に Base64 で保存しておき再利用する）
-      2. 課題一覧ページ（/lms/task 等）を取得し、BeautifulSoup で
-         タイトル・科目・締切をパースして Task を返す
-    必要な環境変数例: SCOMBZ_STORAGE_STATE_B64
+    GitHub Secrets:
+      SCOMBZ_USER      学籍番号
+      SCOMBZ_PASSWORD  ScombZ のパスワード
+      （任意）SCOMBZ_TOKEN  Mobile API の Bearer token。設定時はパスワードより優先
+    締切のない項目は一覧に出しません。
     """
     name = "scombz"
 
     def fetch(self, now: datetime) -> list[Task]:
-        if not env("SCOMBZ_STORAGE_STATE_B64"):
-            raise NotImplementedError("ScombZ 連携は未実装です（SCOMBZ_STORAGE_STATE_B64 未設定）")
-        raise NotImplementedError("ScombZ スクレイピング処理をここに実装してください")
+        from .scombz import ScombZClient
+
+        user, password, token = env("SCOMBZ_USER"), env("SCOMBZ_PASSWORD"), env("SCOMBZ_TOKEN")
+        if not token and not (user and password):
+            raise NotImplementedError("SCOMBZ_USER / SCOMBZ_PASSWORD が未設定です")
+        items = ScombZClient(user=user, password=password, token=token).fetch_tasks()
+        no_due = sum(1 for t in items if t.due is None)
+        if no_due:
+            log.info("ScombZ: 締切なしの項目 %d 件を除外", no_due)
+        return [
+            Task(
+                title=t.title,
+                course=t.course,
+                due=t.due,
+                source=f"ScombZ・{t.kind}" if t.kind else "ScombZ",
+                url=t.url,
+            )
+            for t in items
+            if t.due is not None
+        ]
 
 
 class MicrosoftGraphTaskProvider(TaskProvider):
@@ -151,6 +167,11 @@ def get_tasks(cfg: dict, now: datetime) -> dict[str, Any]:
         except Exception as e:  # プロバイダ単位で失敗を隔離
             log.warning("課題プロバイダ %s 失敗: %s", key, e)
             errors.append(f"{key}: {e}")
+
+    unique: dict[tuple, Task] = {}
+    for t in tasks:
+        unique.setdefault((t.title, t.due), t)
+    tasks = list(unique.values())
 
     horizon = now + timedelta(days=int(cfg.get("horizon_days", 14)))
     upcoming = sorted((t for t in tasks if now <= t.due <= horizon), key=lambda t: t.due)

@@ -53,6 +53,9 @@ jobs:
           ICLOUD_USER: ${{ secrets.ICLOUD_USER }}
           ICLOUD_APP_PASSWORD: ${{ secrets.ICLOUD_APP_PASSWORD }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SCOMBZ_USER: ${{ secrets.SCOMBZ_USER }}
+          SCOMBZ_PASSWORD: ${{ secrets.SCOMBZ_PASSWORD }}
+          SCOMBZ_TOKEN: ${{ secrets.SCOMBZ_TOKEN }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           echo "edition=${EDITION}"
