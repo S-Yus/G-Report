@@ -1,0 +1,113 @@
+# =============================================================
+#  朝刊パーソナルブリーフィング 設定ファイル
+#  ※ 秘密情報（パスワード・APIキー・宛先）はここに書かず、
+#    GitHub Secrets / 環境変数で渡してください。
+# =============================================================
+
+timezone: Asia/Tokyo
+
+# ---------------- ② 天気 ----------------
+weather:
+  # 1件目を「自宅」とみなし、前日比アドバイスの基準にします
+  locations:
+    - name: 自宅
+      area: さいたま市見沼区
+      latitude: 35.9293
+      longitude: 139.6566
+    - name: 豊洲キャンパス
+      area: 江東区豊洲
+      latitude: 35.6603
+      longitude: 139.7956
+  # 重複判定のしきい値
+  merge_rules:
+    max_temp_diff: 1.0      # 最高気温差 (℃) 以内
+    pop_diff: 10            # 降水確率差 (%) 以内
+  # 傘判定のしきい値（2地点のうち高い方の降水確率で判定）
+  umbrella:
+    foldable_from: 30       # これ以上 → 折りたたみ推奨
+    required_from: 60       # これ以上 → 雨具必須
+
+# ---------------- ③ カレンダー ----------------
+calendar:
+  url: https://caldav.icloud.com/
+  # 表示しないカレンダー名（例: 祝日、誕生日など）
+  exclude_calendars:
+    - リマインダー
+  timeout: 20
+
+# ---------------- ④ 課題 ----------------
+tasks:
+  # 有効にするプロバイダ（上から順に取得して統合）
+  #   json   : data/tasks.json を読む（GitHub上で手動編集可能）
+  #   sample : 実行日に対する相対日時のデモデータ
+  #   scombz : ScombZ スクレイピング（未実装スタブ）
+  #   msgraph: Microsoft Graph / Teams 課題（未実装スタブ）
+  providers:
+    - json
+  json_path: data/tasks.json
+  horizon_days: 14          # 何日先の締切まで表示するか
+  max_items: 8
+
+# ---------------- ⑤ ニュース ----------------
+news:
+  max_items: 5
+  timeout: 10
+  max_age_hours: 36         # これより古い記事は除外（更新停止したフィード対策）
+  # ※ NHK の旧RSS (www3.nhk.or.jp/rss/news/*.xml) は2026年8月で更新停止のため不採用
+  categories:
+    general:
+      label: 注目ニュース
+      feeds:
+        - name: Yahoo!ニュース
+          url: https://news.yahoo.co.jp/rss/topics/top-picks.xml
+        - name: Google News
+          url: https://news.google.com/rss?hl=ja&gl=JP&ceid=JP:ja
+    economy:
+      label: 経済ニュース
+      feeds:
+        - name: 日経（wor.jp 非公式RSS）
+          url: https://assets.wor.jp/rss/rdf/nikkei/news.rdf
+        - name: Yahoo!経済
+          url: https://news.yahoo.co.jp/rss/topics/business.xml
+        - name: Google News ビジネス
+          url: https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=ja&gl=JP&ceid=JP:ja
+
+# ---------------- ⑥ 株価・為替 ----------------
+stocks:
+  # 色分け: jp = 上昇赤/下落緑（日本式） / us = 上昇緑/下落赤（米国式）
+  color_style: jp
+  symbols:
+    - symbol: USDJPY=X
+      name: ドル円
+      decimals: 2
+      unit: 円
+    - symbol: ^N225
+      name: 日経平均
+      decimals: 0
+      unit: 円
+    - symbol: 9202.T
+      name: ANA HD
+      decimals: 1
+      unit: 円
+    - symbol: GOOGL
+      name: Alphabet (Google)
+      decimals: 2
+      unit: $
+    # Anthropic は非上場のため yfinance で取得できません。
+    # 上場後にティッカーが決まったら以下を有効化してください。
+    # - symbol: XXXX
+    #   name: Anthropic
+    #   decimals: 2
+    #   unit: $
+
+# ---------------- ⑦ 1分小ネタ ----------------
+trivia:
+  # 優先順: gemini → openai → wikipedia → static
+  gemini_model: gemini-2.5-flash
+  openai_model: gpt-4o-mini
+  timeout: 30
+
+# ---------------- メール ----------------
+mail:
+  subject_prefix: "☀️ 朝刊ブリーフィング"
+  sender_name: Morning Briefing
