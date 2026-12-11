@@ -41,20 +41,60 @@ def _parse_json(text: str) -> dict[str, str]:
     return {"title": title or "今日の小ネタ", "body": body}
 
 
+GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta"
+
+
+def _latest_gemini_flash(session, headers) -> str:
+    """ListModels から generateContent 対応の最新 Flash（lite/preview 等を除く）を選ぶ。"""
+    names: list[str] = []
+    page = None
+    while True:
+        r = session.get(f"{GEMINI_BASE}/models", headers=headers,
+                        params={"pageSize": 1000, **({"pageToken": page} if page else {})}, timeout=15)
+        r.raise_for_status()
+        data = r.json()
+        names += [m["name"].removeprefix("models/") for m in data.get("models", [])
+                  if "generateContent" in m.get("supportedGenerationMethods", [])]
+        page = data.get("nextPageToken")
+        if not page:
+            break
+
+    def version(n: str) -> tuple:
+        m = re.match(r"gemini-(\d+(?:\.\d+)?)-flash$", n)
+        return (float(m.group(1)),) if m else (-1.0,)
+
+    stable = sorted((n for n in names if version(n)[0] >= 0), key=version, reverse=True)
+    if stable:
+        return stable[0]
+    if "gemini-flash-latest" in names:
+        return "gemini-flash-latest"
+    raise RuntimeError("利用可能な Gemini Flash モデルが見つかりません")
+
+
 def _from_gemini(d: date, cfg: dict) -> dict[str, str]:
     key = env("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY 未設定")
-    model = env("GEMINI_MODEL", cfg.get("gemini_model", "gemini-2.5-flash"))
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    model = env("GEMINI_MODEL", cfg.get("gemini_model", "gemini-flash-latest"))
     payload = {
         "contents": [{"parts": [{"text": PROMPT.format(month=d.month, day=d.day)}]}],
         "generationConfig": {"temperature": 0.9, "responseMimeType": "application/json"},
     }
     # キーはURLではなくヘッダーで渡す（エラーメッセージ経由でログに漏れないように）
-    r = http_session().post(
-        url, headers={"x-goog-api-key": key}, json=payload, timeout=int(cfg.get("timeout", 30))
-    )
+    session = http_session()
+    headers = {"x-goog-api-key": key}
+    timeout = int(cfg.get("timeout", 30))
+
+    def call(m: str):
+        return session.post(f"{GEMINI_BASE}/models/{m}:generateContent",
+                            headers=headers, json=payload, timeout=timeout)
+
+    r = call(model)
+    if r.status_code == 404:  # モデル廃止時は利用可能な最新 Flash に自動切替
+        fallback = _latest_gemini_flash(session, headers)
+        log.info("Gemini モデル %s は利用不可 → %s に切替", model, fallback)
+        model = fallback
+        r = call(model)
     r.raise_for_status()
     text = r.json()["candidates"][0]["content"]["parts"][0]["text"]
     return {**_parse_json(text), "source": f"Gemini ({model})"}

@@ -126,7 +126,7 @@ NHK と Google ニュース（日経・ロイター等の記事も含まれま�
 
 ### 小ネタ（LLM）
 - モデルは `config.yaml` の `trivia.gemini_model`（環境変数 `GEMINI_MODEL` で上書き可）。
-- ※ 指定の `gemini-1.5-flash` は Google 側で提供終了済みのため、既定値は `gemini-2.5-flash` にしています。
+- ※ 指定の `gemini-1.5-flash` は Google 側で提供終了済みのため、既定値は `gemini-flash-latest`（常に最新 Flash を指すエイリアス）にしています。指定モデルが 404 になった場合は、利用可能な最新の `gemini-X.Y-flash` に自動で切り替わります。
 
 ## 注意事項
 - GitHub の cron は混雑時に **数分〜30 分程度遅延**することがあります。06:50 ちょうどに必要なら cron を `35 21 * * *` などに早めてください。
