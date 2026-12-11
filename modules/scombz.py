@@ -74,24 +74,63 @@ class ScombZClient:
         self.http = requests.Session()
 
     # ---------- Mobile API ----------
-    def login(self) -> str:
-        if not self.user or not self.password:
-            raise ScombZError("SCOMBZ_USER / SCOMBZ_PASSWORD が未設定です")
+    @staticmethod
+    def _user_candidates(user: str) -> list[str]:
+        """入力ゆれ（前後空白・@ドメイン付き・大文字）を吸収したログイン ID 候補。"""
+        raw = user.strip()
+        local = raw.split("@", 1)[0]
+        out: list[str] = []
+        for c in (raw, local, local.lower(), local.upper()):
+            if c and c not in out:
+                out.append(c)
+        return out
+
+    @staticmethod
+    def _format_hint(user: str, password: str) -> str:
+        """値そのものは出さず、よくある入力ミスの有無だけを示す。"""
+        hints = []
+        if "@" in user:
+            hints.append("ID に @ を含む")
+        if user != user.strip():
+            hints.append("ID の前後に空白")
+        if password != password.strip():
+            hints.append("パスワードの前後に空白")
+        return "・".join(hints) or "形式上の問題は見当たりません"
+
+    def _login_once(self, user: str, password: str) -> dict:
         r = _safe(lambda: self.http.post(
             urljoin(API_BASE, "login"),
-            json={"user": self.user.strip(), "pass": self.password},
+            json={"user": user, "pass": password},
             headers={**API_HEADERS, "Content-Type": "application/json"},
             timeout=TIMEOUT, allow_redirects=False,
         ), "ScombZ ログイン")
         if r.status_code in (401, 403):
-            raise ScombZError("ScombZ ログインに失敗しました（学籍番号またはパスワードを確認）")
+            return {"status": "BAD"}
         if not r.ok:
             raise ScombZError(f"ScombZ ログインで HTTP {r.status_code}")
-        body = r.json()
-        if body.get("status") != "OK" or not _secret_ok(body.get("token")):
-            raise ScombZError("ScombZ ログインに失敗しました（トークンを取得できません）")
-        self.token = body["token"]
-        return self.token
+        try:
+            return r.json()
+        except ValueError:
+            raise ScombZError("ScombZ ログインの応答を解析できません") from None
+
+    def login(self) -> str:
+        if not self.user or not self.password:
+            raise ScombZError("SCOMBZ_USER / SCOMBZ_PASSWORD が未設定です")
+        # 改行はコピー時の混入とみなして除去（パスワード内部の文字は変えない）
+        password = self.password.strip("\r\n")
+        status = None
+        for user in self._user_candidates(self.user):
+            body = self._login_once(user, password)
+            status = body.get("status")
+            if status == "OK" and _secret_ok(body.get("token")):
+                self.token = body["token"]
+                return self.token
+            if status != "BAD":
+                break
+        raise ScombZError(
+            f"ScombZ ログインに失敗しました（status={status!s:.10}、"
+            f"学籍番号またはパスワードを確認: {self._format_hint(self.user, self.password)}）"
+        )
 
     def _api_get(self, path: str) -> dict:
         r = _safe(lambda: self.http.get(
